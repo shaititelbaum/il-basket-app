@@ -1,0 +1,8 @@
+.venv/
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+README.md
+.DS_Store
