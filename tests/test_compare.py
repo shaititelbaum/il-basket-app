@@ -221,3 +221,19 @@ def test_search_and_prometheus_metrics() -> None:
         assert "http_requests_total" in metrics_resp.text or "python_info" in metrics_resp.text
     finally:
         main_mod.get_cache = original_get_cache
+
+
+def test_security_headers_and_slack_notifier(monkeypatch) -> None:
+    monkeypatch.delenv("SLACK_WEBHOOK_URL", raising=False)
+    monkeypatch.setenv("ENABLE_HSTS", "true")
+    client = TestClient(app)
+
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert resp.headers["x-frame-options"] == "DENY"
+    assert "max-age=31536000" in resp.headers["strict-transport-security"]
+
+    slack_resp = client.post("/admin/test-slack")
+    assert slack_resp.status_code == 200
+    assert slack_resp.json()["sent"] is False

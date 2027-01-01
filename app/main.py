@@ -15,6 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
+from app.alerts import notify_slack
+
 from app.catalog import (
     DEFAULT_YAVNE_STORES,
     BasketItemRequest,
@@ -72,6 +74,18 @@ def metrics() -> Response:
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next) -> Response:
+    """Attach baseline HTTPS/browser security headers to every response."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if os.getenv("ENABLE_HSTS", "false").lower() == "true":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
 class CompareRequest(BaseModel):
     """Request payload for comparing a barcode basket across stores."""
 
@@ -107,6 +121,12 @@ def index() -> FileResponse:
 def health() -> dict[str, str]:
     """Liveness and readiness probe endpoint."""
     return {"status": "ok"}
+
+
+@app.post("/admin/test-slack")
+async def test_slack() -> dict[str, object]:
+    """Trigger a test Slack alert for operator/management verification."""
+    return await notify_slack("IL Basket: Slack management alert test OK.")
 
 
 @app.get("/config/features", response_model=FeatureFlagsResponse)
