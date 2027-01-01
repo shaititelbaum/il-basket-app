@@ -237,3 +237,21 @@ def test_security_headers_and_slack_notifier(monkeypatch) -> None:
     slack_resp = client.post("/admin/test-slack")
     assert slack_resp.status_code == 200
     assert slack_resp.json()["sent"] is False
+
+
+def test_hidden_sso_billing_and_delivery_flags(monkeypatch) -> None:
+    for var in ("FLAG_AUTH_SSO", "FLAG_BILLING", "FLAG_DELIVERIES", "FLAG_SPONSORS"):
+        monkeypatch.delenv(var, raising=False)
+    client = TestClient(app)
+
+    assert client.get("/auth/providers").status_code == 404
+    assert client.post("/billing/checkout").status_code == 404
+    assert client.get("/deliveries/links").status_code == 404
+
+    monkeypatch.setenv("FLAG_AUTH_SSO", "true")
+    monkeypatch.setenv("FLAG_BILLING", "true")
+    monkeypatch.setenv("FLAG_DELIVERIES", "true")
+
+    assert client.get("/auth/providers").json()["providers"] == ["google", "apple"]
+    assert client.post("/billing/checkout").json()["provider"] == "unconfigured"
+    assert "shufersal" in client.get("/deliveries/links").json()["stores"]

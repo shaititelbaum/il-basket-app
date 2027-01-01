@@ -52,6 +52,12 @@ async function initFeatureFlags() {
         node.classList.remove("hidden");
       });
     }
+    for (const [flag, enabled] of Object.entries(data.flags || {})) {
+      if (!enabled) continue;
+      document.querySelectorAll(`[data-feature="${flag}"]`).forEach((node) => {
+        node.classList.remove("hidden");
+      });
+    }
   } catch (_) {}
 }
 
