@@ -168,3 +168,35 @@ def test_pwa_shell_and_fridge_scan_endpoints(monkeypatch) -> None:
     )
     assert img_upload.status_code == 200
     assert img_upload.json()["ai_enabled"] is False
+
+
+def test_feature_flags_and_ai_stock_fallback(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ENABLE_PREMIUM_FEATURES", raising=False)
+    client = TestClient(app)
+
+    flags_off = client.get("/config/features")
+    assert flags_off.status_code == 200
+    assert flags_off.json()["premium_enabled"] is False
+
+    monkeypatch.setenv("ENABLE_PREMIUM_FEATURES", "true")
+    flags_on = client.get("/config/features")
+    assert flags_on.json()["premium_enabled"] is True
+    assert flags_on.json()["flags"]["family_sync"] is True
+
+    ai_resp = client.post(
+        "/ai/update-stock",
+        json={
+            "text": "נגמר חלב וקניתי 2 רוטב טבסקו",
+            "items": [
+                {"id": "milk", "name": "חלב", "category": "מוצרי חלב וביצים", "stock": 1, "min_stock": 2},
+                {"id": "tabasco", "name": "רוטב טבסקו", "category": "מזווה ויבשים", "stock": 0, "min_stock": 1},
+            ],
+        },
+    )
+    assert ai_resp.status_code == 200
+    body = ai_resp.json()
+    assert body["mode"] == "local_fallback"
+    by_id = {u["item_id"]: u for u in body["updates"]}
+    assert by_id["milk"]["set_stock"] == 0
+    assert by_id["tabasco"]["delta"] == 2
