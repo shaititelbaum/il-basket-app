@@ -4,51 +4,103 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0f766e" />
-  <title>סל קניות חכם | השוואת מחירים</title>
+  <title>מזווה חכם | מלאי הבית והשוואת סופרים</title>
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <h1>🛒 סל קניות חכם</h1>
-    <p class="subtitle">השוואת ברקודים בזמן אמת בסניפי יבנה (שופרסל, רמי לוי, ויקטורי)</p>
+    <div class="topbar-inner">
+      <div>
+        <h1>🏠 מזווה חכם</h1>
+        <p class="subtitle">מעקב מלאי ביתי למשפחה + איפה הכי זול לקנות את מה שחסר</p>
+      </div>
+      <button id="settings-toggle" type="button" class="icon-btn" aria-label="הגדרות AI">⚙️ הגדרות AI</button>
+    </div>
   </header>
 
-  <main class="container">
-    <section class="card">
-      <h2>1. הוספת מוצרים לסל</h2>
+  <main class="layout">
+    <!-- Settings Drawer (Optional User Gemini Key) -->
+    <section id="settings-card" class="card full-span hidden">
+      <h2>⚙️ חיבור Gemini API (אופציונלי)</h2>
+      <p class="hint">אפשר להשתמש במפתח האישי שלך לניתוח חופשי של עדכוני מלאי (נשמר בדפדפן שלך בלבד). בלי מפתח, המערכת עובדת במצב מקומי חינמי.</p>
       <div class="input-row">
-        <input id="barcode-input" type="text" inputmode="numeric" placeholder="הקלד ברקוד (למשל 11210000094)" />
-        <input id="qty-input" type="number" min="1" max="99" value="1" aria-label="כמות" />
-        <button id="add-btn" type="button">הוסף</button>
+        <input id="gemini-key-input" type="password" placeholder="הדבק מפתח Gemini API (AIza...)" />
+        <button id="save-key-btn" type="button" class="primary-sm">שמור</button>
+      </div>
+    </section>
+
+    <!-- Hidden Premium Banner (visible only when ENABLE_PREMIUM_FEATURES=true) -->
+    <section id="premium-section" data-feature="premium" class="card full-span premium-card hidden">
+      <h2>✨ מצב Pro למשפחות פעיל</h2>
+      <p class="hint">סנכרון משפחתי בזמן אמת, סריקת קבלות ו-AI ללא הגבלה זמינים כעת.</p>
+    </section>
+
+    <!-- Column 1: Home Supply + AI Natural Language Update -->
+    <section class="card">
+      <div class="section-head">
+        <h2>1. מלאי הבית לפי קטגוריות</h2>
+        <button id="toggle-add-btn" type="button" class="ghost">+ מוצר חדש</button>
       </div>
 
-      <div class="actions-row">
-        <button id="scan-btn" type="button" class="secondary">📷 סרוק ברקוד במצלמה</button>
-        <label class="file-btn secondary">
-          🧊 צילום מקרר (AI)
-          <input id="fridge-input" type="file" accept="image/*" capture="environment" hidden />
-        </label>
-        <button id="sample-btn" type="button" class="ghost">טען סל לדוגמה</button>
+      <!-- Natural Language AI Bar -->
+      <div class="ai-box">
+        <label for="ai-input" class="ai-label">✨ עדכון מהיר במילים שלך (למשל: <em>"נגמר החלב וקניתי 2 טבסקו"</em>)</label>
+        <div class="input-row">
+          <input id="ai-input" type="text" placeholder="כתוב מה השתמשת או קנית..." />
+          <button id="ai-btn" type="button" class="primary-sm">עדכן</button>
+        </div>
       </div>
+
+      <!-- Add New Supply Item Form -->
+      <form id="add-item-form" class="add-form hidden">
+        <input id="new-name" type="text" placeholder="שם מוצר (למשל: חלב 3%)" required />
+        <select id="new-category" aria-label="קטגוריה">
+          <option value="מוצרי חלב וביצים">מוצרי חלב וביצים</option>
+          <option value="מזווה ויבשים">מזווה ויבשים</option>
+          <option value="ניקיון ופארם">ניקיון ופארם</option>
+          <option value="כללי">כללי</option>
+        </select>
+        <input id="new-barcode" type="text" inputmode="numeric" placeholder="ברקוד להשוואה (אופציונלי)" />
+        <div class="actions-row">
+          <button type="submit" class="primary-sm">הוסף למלאי</button>
+          <button id="scan-btn" type="button" class="secondary">📷 סרוק ברקוד</button>
+        </div>
+      </form>
 
       <div id="scanner-box" class="scanner-box hidden">
         <video id="scanner-video" playsinline autoplay muted></video>
         <button id="stop-scan-btn" type="button" class="ghost">סגור מצלמה</button>
       </div>
 
+      <div class="actions-row">
+        <label class="file-btn secondary">
+          🧊 צילום מקרר (AI)
+          <input id="fridge-input" type="file" accept="image/*" capture="environment" hidden />
+        </label>
+        <button id="reset-demo-btn" type="button" class="ghost">איפוס רשימה לדוגמה</button>
+      </div>
+
       <p id="status-msg" class="status" role="status"></p>
-      <ul id="basket-list" class="basket-list"></ul>
-
-      <button id="compare-btn" type="button" class="primary" disabled>השווה מחירים בסניפים</button>
+      <div id="supply-container" class="supply-container"></div>
     </section>
 
-    <section id="results-section" class="card hidden">
-      <h2>2. תוצאות השוואה</h2>
-      <div id="winner-banner" class="winner hidden"></div>
-      <div id="stores-grid" class="stores-grid"></div>
-    </section>
+    <!-- Column 2: Needed to Buy Summary + Price Comparison -->
+    <div class="stack">
+      <section class="card">
+        <h2>2. סיכום: מה חסר לקנות</h2>
+        <p id="summary-subtitle" class="hint"></p>
+        <ul id="shopping-list" class="shopping-list"></ul>
+        <button id="compare-btn" type="button" class="primary" disabled>השווה מחירים בסניפי יבנה</button>
+      </section>
+
+      <section id="results-section" class="card hidden">
+        <h2>3. איפה הכי זול לקנות?</h2>
+        <div id="winner-banner" class="winner hidden"></div>
+        <div id="stores-grid" class="stores-grid"></div>
+      </section>
+    </div>
   </main>
 
   <script src="/static/app.js"></script>
