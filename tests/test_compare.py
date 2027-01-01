@@ -1,0 +1,145 @@
+"""Offline tests for basket comparison and FastAPI endpoints."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from fastapi.testclient import TestClient
+
+from app.catalog import BasketItemRequest, CatalogCache, StoreRef, compare_basket
+from app.main import app, get_cache
+
+
+@dataclass
+class FakePriceItem:
+    item_code: str
+    name: str
+    price: float
+
+
+@dataclass
+class FakePriceFile:
+    items: list[FakePriceItem]
+
+
+@dataclass
+class FakePromoItem:
+    item_code: str
+
+
+@dataclass
+class FakePromotion:
+    description: str
+    items: list[FakePromoItem]
+
+
+@dataclass
+class FakePromoFile:
+    promotions: list[FakePromotion]
+
+
+def _make_fake_cache(clock_fn=None) -> tuple[CatalogCache, dict[str, int]]:
+    calls = {"prices": 0, "promos": 0}
+    catalogs = {
+        ("shufersal", "122"): FakePriceFile(
+            items=[
+                FakePriceItem("111", "Tabasco 60ml", 12.90),
+                FakePriceItem("222", "Nature Valley", 21.90),
+            ]
+        ),
+        ("rami-levy", "040"): FakePriceFile(
+            items=[
+                FakePriceItem("111", "Tabasco 60ml", 10.90),
+                FakePriceItem("222", "Nature Valley", 14.90),
+            ]
+        ),
+        ("victory", "056"): FakePriceFile(
+            items=[
+                FakePriceItem("111", "Tabasco 60ml", 13.90),
+            ]
+        ),
+    }
+    promos = {
+        ("rami-levy", "040"): FakePromoFile(
+            promotions=[FakePromotion("2 ב-25 ₪", [FakePromoItem("222")])]
+        )
+    }
+
+    def fetch_prices(chain: str, store_id: str) -> FakePriceFile:
+        calls["prices"] += 1
+        return catalogs[(chain, store_id)]
+
+    def fetch_promos(chain: str, store_id: str) -> FakePromoFile:
+        calls["promos"] += 1
+        if (chain, store_id) not in promos:
+            raise RuntimeError("promo feed unavailable")
+        return promos[(chain, store_id)]
+
+    cache = CatalogCache(
+        ttl_seconds=60,
+        price_fetcher=fetch_prices,
+        promo_fetcher=fetch_promos,
+        clock=clock_fn or (lambda: 100.0),
+    )
+    return cache, calls
+
+
+def test_compare_picks_cheapest_complete_store_and_attaches_promos() -> None:
+    cache, _ = _make_fake_cache()
+    result = compare_basket(
+        cache=cache,
+        items=[
+            BasketItemRequest(barcode="111", quantity=2),
+            BasketItemRequest(barcode="222", quantity=1),
+        ],
+        stores=[
+            StoreRef(chain="shufersal", store_id="122"),
+            StoreRef(chain="rami-levy", store_id="040"),
+            StoreRef(chain="victory", store_id="056"),
+        ],
+    )
+
+    assert result.cheapest_complete_store == StoreRef(chain="rami-levy", store_id="040")
+    by_chain = {s.chain: s for s in result.stores}
+    assert by_chain["rami-levy"].total_ils == 36.70
+    assert by_chain["rami-levy"].items[1].promo_hints == ["2 ב-25 ₪"]
+    assert by_chain["shufersal"].total_ils == 47.70
+    assert by_chain["victory"].missing_barcodes == ["222"]
+
+
+def test_cache_reuses_entries_within_ttl_and_expires_after() -> None:
+    now = [100.0]
+    cache, calls = _make_fake_cache(clock_fn=lambda: now[0])
+
+    cache.get_store_catalog("rami-levy", "040")
+    cache.get_store_catalog("rami-levy", "040")
+    assert calls["prices"] == 1
+
+    now[0] = 161.0  # past 60s TTL
+    cache.get_store_catalog("rami-levy", "040")
+    assert calls["prices"] == 2
+
+
+def test_api_health_and_compare_endpoints() -> None:
+    fake_cache, _ = _make_fake_cache()
+    app.dependency_overrides = {}
+    # Override singleton cache for deterministic offline API test
+    original_get_cache = get_cache
+    import app.main as main_mod
+
+    main_mod.get_cache = lambda: fake_cache
+    try:
+        client = TestClient(app)
+        health_resp = client.get("/health")
+        assert health_resp.status_code == 200
+        assert health_resp.json() == {"status": "ok"}
+
+        compare_resp = client.post(
+            "/compare",
+            json={"items": [{"barcode": "111", "quantity": 1}]},
+        )
+        assert compare_resp.status_code == 200
+        body = compare_resp.json()
+        assert body["cheapest_complete_store"] == {"chain": "rami-levy", "store_id": "040"}
+    finally:
+        main_mod.get_cache = original_get_cache
