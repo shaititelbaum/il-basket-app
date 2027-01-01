@@ -8,7 +8,8 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 FROM python:3.14-slim AS runtime
 
-RUN groupadd --system app && useradd --system --gid app app
+RUN groupadd --system app && useradd --system --gid app app \
+    && pip install --no-cache-dir --upgrade "setuptools>=78.1.1"
 WORKDIR /app
 
 COPY --from=builder /install /usr/local
