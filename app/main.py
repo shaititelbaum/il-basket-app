@@ -21,6 +21,13 @@ from app.catalog import (
     StoreRef,
     compare_basket,
 )
+from app.inventory import (
+    AIStockUpdateRequest,
+    AIStockUpdateResponse,
+    FeatureFlagsResponse,
+    get_feature_flags,
+    parse_stock_update_with_ai,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -67,6 +74,18 @@ def index() -> FileResponse:
 def health() -> dict[str, str]:
     """Liveness and readiness probe endpoint."""
     return {"status": "ok"}
+
+
+@app.get("/config/features", response_model=FeatureFlagsResponse)
+def feature_flags() -> FeatureFlagsResponse:
+    """Return server-side feature flags (premium features hidden by default)."""
+    return get_feature_flags()
+
+
+@app.post("/ai/update-stock", response_model=AIStockUpdateResponse)
+async def ai_update_stock(payload: AIStockUpdateRequest) -> AIStockUpdateResponse:
+    """Parse natural-language stock updates via Gemini or local fallback."""
+    return await parse_stock_update_with_ai(payload)
 
 
 @app.post("/compare", response_model=CompareResponse)
