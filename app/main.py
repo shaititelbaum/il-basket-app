@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 from functools import lru_cache
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
 from app.catalog import (
@@ -18,8 +20,10 @@ from app.catalog import (
     BasketItemRequest,
     CatalogCache,
     CompareResponse,
+    SearchHit,
     StoreRef,
     compare_basket,
+    search_products,
 )
 from app.inventory import (
     AIStockUpdateRequest,
@@ -33,10 +37,39 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
     title="IL Basket Comparator",
-    version="0.2.0",
+    version="0.3.0",
     description="Real-time Israeli supermarket basket comparison via Price Transparency XML feeds.",
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+REQUEST_COUNT = Counter(
+    "http_requests_total",
+    "Total HTTP requests",
+    ["method", "path", "status"],
+)
+REQUEST_LATENCY = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request latency in seconds",
+    ["method", "path"],
+)
+
+
+@app.middleware("http")
+async def prometheus_middleware(request: Request, call_next) -> Response:
+    """Record Prometheus request count and latency."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed = time.perf_counter() - start
+    path = request.url.path
+    REQUEST_COUNT.labels(request.method, path, str(response.status_code)).inc()
+    REQUEST_LATENCY.labels(request.method, path).observe(elapsed)
+    return response
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    """Expose Prometheus metrics."""
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 class CompareRequest(BaseModel):
@@ -92,6 +125,16 @@ async def ai_update_stock(payload: AIStockUpdateRequest) -> AIStockUpdateRespons
 def compare(payload: CompareRequest) -> CompareResponse:
     """Compare basket totals across the requested supermarket branches."""
     return compare_basket(get_cache(), payload.items, payload.stores)
+
+
+@app.get("/search", response_model=list[SearchHit])
+def search(
+    q: str = Query(..., min_length=2, max_length=60),
+    limit: int = Query(default=12, ge=1, le=30),
+) -> list[SearchHit]:
+    """Search products by Hebrew/English name across default Yavne stores."""
+    stores = [StoreRef(**s) for s in DEFAULT_YAVNE_STORES]
+    return search_products(get_cache(), q, stores, limit=limit)
 
 
 @app.post("/scan-fridge", response_model=FridgeScanResponse)
