@@ -9,8 +9,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 FROM python:3.14-slim AS runtime
 
 RUN groupadd --system app && useradd --system --gid app app \
-    && pip install --no-cache-dir --upgrade "setuptools>=78.1.1" \
-    && rm -rf /usr/local/lib/python*/ensurepip
+    && rm -rf /usr/local/lib/python*/site-packages/setuptools* /usr/local/lib/python*/ensurepip
 WORKDIR /app
 
 COPY --from=builder /install /usr/local
