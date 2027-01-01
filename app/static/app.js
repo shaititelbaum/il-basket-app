@@ -153,6 +153,7 @@ function renderShoppingSummary() {
   if (needed.length === 0) {
     subtitle.textContent = "המלאי מלא! אין כרגע מוצרים שצריך לקנות.";
     compareBtn.disabled = true;
+    el("whatsapp-btn").disabled = true;
     return;
   }
 
@@ -167,7 +168,52 @@ function renderShoppingSummary() {
     list.appendChild(li);
   }
   compareBtn.disabled = comparable.length === 0;
+  el("whatsapp-btn").disabled = false;
 }
+
+el("whatsapp-btn").onclick = () => {
+  const needed = getNeededItems();
+  if (needed.length === 0) return;
+  const lines = needed.map((i) => `• ${i.name} ×${i.needed}`);
+  const msg = `🛒 רשימת קניות מהמזווה החכם:\n${lines.join("\n")}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+};
+
+el("search-name-btn").onclick = async () => {
+  const q = el("new-name").value.trim();
+  if (q.length < 2) {
+    setStatus("הקלד לפחות 2 אותיות בשם המוצר כדי לחפש.");
+    return;
+  }
+  setStatus("מחפש מוצרים בסופרים...");
+  try {
+    const resp = await fetch(`/search?q=${encodeURIComponent(q)}`);
+    const hits = await resp.json();
+    const list = el("search-results");
+    list.innerHTML = "";
+    if (!hits.length) {
+      list.classList.add("hidden");
+      setStatus("לא נמצאו מוצרים תואמים.");
+      return;
+    }
+    list.classList.remove("hidden");
+    for (const hit of hits) {
+      const li = document.createElement("li");
+      li.style.cursor = "pointer";
+      li.textContent = `${hit.name} (${hit.sample_price.toFixed(2)} ₪) — ${hit.barcode}`;
+      li.onclick = () => {
+        el("new-name").value = hit.name;
+        el("new-barcode").value = hit.barcode;
+        list.classList.add("hidden");
+        setStatus(`נבחר: ${hit.name} (${hit.barcode})`);
+      };
+      list.appendChild(li);
+    }
+    setStatus(`נמצאו ${hits.length} תוצאות — לחץ על מוצר לבחירה.`);
+  } catch (err) {
+    setStatus(`שגיאה בחיפוש: ${err.message}`);
+  }
+};
 
 el("settings-toggle").onclick = () => {
   el("settings-card").classList.toggle("hidden");

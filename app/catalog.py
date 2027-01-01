@@ -190,3 +190,51 @@ def compare_basket(
         cheapest = StoreRef(chain=winner.chain, store_id=winner.store_id)
 
     return CompareResponse(cheapest_complete_store=cheapest, stores=quotes)
+
+
+class SearchHit(BaseModel):
+    """A matching product from cached supermarket catalogs."""
+
+    barcode: str
+    name: str
+    sample_price: float
+    chain: str
+
+
+def search_products(
+    cache: CatalogCache,
+    query: str,
+    stores: list[StoreRef],
+    limit: int = 15,
+) -> list[SearchHit]:
+    """Search cached store catalogs by product name substring."""
+    needle = query.strip().lower()
+    if not needle:
+        return []
+
+    hits: list[SearchHit] = []
+    seen_codes: set[str] = set()
+
+    for store in stores:
+        try:
+            catalog = cache.get_store_catalog(store.chain, store.store_id)
+        except Exception as exc:
+            logger.warning("Search skipped %s:%s: %s", store.chain, store.store_id, exc)
+            continue
+
+        for code, item in catalog.prices.items():
+            if code in seen_codes:
+                continue
+            if needle in (item.name or "").lower():
+                seen_codes.add(code)
+                hits.append(
+                    SearchHit(
+                        barcode=code,
+                        name=item.name,
+                        sample_price=float(item.price),
+                        chain=store.chain,
+                    )
+                )
+                if len(hits) >= limit:
+                    return hits
+    return hits

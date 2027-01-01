@@ -65,8 +65,10 @@
         <input id="new-barcode" type="text" inputmode="numeric" placeholder="ברקוד להשוואה (אופציונלי)" />
         <div class="actions-row">
           <button type="submit" class="primary-sm">הוסף למלאי</button>
+          <button id="search-name-btn" type="button" class="secondary">🔎 חפש לפי שם</button>
           <button id="scan-btn" type="button" class="secondary">📷 סרוק ברקוד</button>
         </div>
+        <ul id="search-results" class="shopping-list hidden"></ul>
       </form>
 
       <div id="scanner-box" class="scanner-box hidden">
@@ -92,7 +94,10 @@
         <h2>2. סיכום: מה חסר לקנות</h2>
         <p id="summary-subtitle" class="hint"></p>
         <ul id="shopping-list" class="shopping-list"></ul>
-        <button id="compare-btn" type="button" class="primary" disabled>השווה מחירים בסניפי יבנה</button>
+        <div class="actions-row">
+          <button id="compare-btn" type="button" class="primary" disabled>השווה מחירים בסניפי יבנה</button>
+          <button id="whatsapp-btn" type="button" class="secondary" disabled>📲 שתף ב-WhatsApp</button>
+        </div>
       </section>
 
       <section id="results-section" class="card hidden">
