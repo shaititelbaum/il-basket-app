@@ -200,3 +200,24 @@ def test_feature_flags_and_ai_stock_fallback(monkeypatch) -> None:
     by_id = {u["item_id"]: u for u in body["updates"]}
     assert by_id["milk"]["set_stock"] == 0
     assert by_id["tabasco"]["delta"] == 2
+
+
+def test_search_and_prometheus_metrics() -> None:
+    fake_cache, _ = _make_fake_cache()
+    import app.main as main_mod
+
+    original_get_cache = main_mod.get_cache
+    main_mod.get_cache = lambda: fake_cache
+    try:
+        client = TestClient(app)
+        search_resp = client.get("/search", params={"q": "Tabasco"})
+        assert search_resp.status_code == 200
+        hits = search_resp.json()
+        assert len(hits) == 1
+        assert hits[0]["barcode"] == "111"
+
+        metrics_resp = client.get("/metrics")
+        assert metrics_resp.status_code == 200
+        assert "http_requests_total" in metrics_resp.text or "python_info" in metrics_resp.text
+    finally:
+        main_mod.get_cache = original_get_cache

@@ -14,6 +14,8 @@ Part of the 3-repo GitOps architecture:
 | `GET` | `/` | Hebrew/RTL mobile PWA + camera barcode scanner |
 | `GET` | `/health` | Liveness/readiness probe (`{"status": "ok"}`) |
 | `POST` | `/compare` | Compare barcode quantities across target stores (defaults to Yavne: `shufersal:122`, `rami-levy:040`, `victory:056`) |
+| `GET` | `/search?q=...` | Search products by Hebrew/English name across Yavne store catalogs |
+| `GET` | `/metrics` | Prometheus metrics endpoint (`prometheus-fastapi-instrumentator`) |
 | `POST` | `/ai/update-stock` | Natural-language stock update (Gemini Vision/Flash when `GEMINI_API_KEY` or user key is provided; deterministic Hebrew/English fallback otherwise) |
 | `GET` | `/config/features` | Feature toggles (`ENABLE_PREMIUM_FEATURES=false` by default) |
 | `POST` | `/scan-fridge` | Optional Vision AI fridge/shelf photo upload (uses `GEMINI_API_KEY` if set; returns safe stub otherwise) |
