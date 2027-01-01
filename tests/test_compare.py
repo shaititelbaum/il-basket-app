@@ -143,3 +143,28 @@ def test_api_health_and_compare_endpoints() -> None:
         assert body["cheapest_complete_store"] == {"chain": "rami-levy", "store_id": "040"}
     finally:
         main_mod.get_cache = original_get_cache
+
+
+def test_pwa_shell_and_fridge_scan_endpoints(monkeypatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    client = TestClient(app)
+
+    root_resp = client.get("/")
+    assert root_resp.status_code == 200
+    assert 'dir="rtl"' in root_resp.text
+
+    manifest_resp = client.get("/static/manifest.webmanifest")
+    assert manifest_resp.status_code == 200
+
+    bad_upload = client.post(
+        "/scan-fridge",
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+    assert bad_upload.status_code == 400
+
+    img_upload = client.post(
+        "/scan-fridge",
+        files={"file": ("fridge.jpg", b"\xff\xd8\xff\xe0", "image/jpeg")},
+    )
+    assert img_upload.status_code == 200
+    assert img_upload.json()["ai_enabled"] is False

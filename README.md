@@ -11,8 +11,10 @@ Part of the 3-repo GitOps architecture:
 
 | Method | Path | Purpose |
 | :--- | :--- | :--- |
+| `GET` | `/` | Hebrew/RTL mobile PWA + camera barcode scanner |
 | `GET` | `/health` | Liveness/readiness probe (`{"status": "ok"}`) |
 | `POST` | `/compare` | Compare barcode quantities across target stores (defaults to Yavne: `shufersal:122`, `rami-levy:040`, `victory:056`) |
+| `POST` | `/scan-fridge` | Optional Vision AI fridge/shelf photo upload (uses `GEMINI_API_KEY` if set; returns safe stub otherwise) |
 
 ### Example Request
 
