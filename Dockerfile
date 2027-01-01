@@ -12,7 +12,7 @@ RUN groupadd --system app && useradd --system --gid app app
 WORKDIR /app
 
 COPY --from=builder /install /usr/local
-RUN find /usr/local -iname "*setuptools*" -exec rm -rf {} + \
+RUN find /usr/local /usr/lib -depth -iname "*setuptools*" -exec rm -rf {} + 2>/dev/null || true \
     && rm -rf /usr/local/lib/python*/ensurepip
 COPY app ./app
 
