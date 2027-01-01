@@ -131,8 +131,40 @@ async def test_slack() -> dict[str, object]:
 
 @app.get("/config/features", response_model=FeatureFlagsResponse)
 def feature_flags() -> FeatureFlagsResponse:
-    """Return server-side feature flags (premium features hidden by default)."""
+    """Return server-side feature flags (premium/SSO/billing/delivery hidden by default)."""
     return get_feature_flags()
+
+
+def _require_flag(flag_name: str) -> None:
+    if not get_feature_flags().flags.get(flag_name, False):
+        raise HTTPException(status_code=404, detail=f"Feature '{flag_name}' is disabled.")
+
+
+@app.get("/auth/providers")
+def auth_providers() -> dict[str, list[str]]:
+    """List enabled SSO providers when FLAG_AUTH_SSO=true."""
+    _require_flag("auth_sso")
+    return {"providers": ["google", "apple"]}
+
+
+@app.post("/billing/checkout")
+def billing_checkout() -> dict[str, object]:
+    """Placeholder checkout session hook when FLAG_BILLING=true (pricing TBD)."""
+    _require_flag("billing")
+    return {"checkout_ready": False, "provider": os.getenv("BILLING_PROVIDER", "unconfigured")}
+
+
+@app.get("/deliveries/links")
+def delivery_links() -> dict[str, dict[str, str]]:
+    """Store delivery deep-links when FLAG_DELIVERIES=true."""
+    _require_flag("deliveries")
+    return {
+        "stores": {
+            "shufersal": "https://www.shufersal.co.il/online/",
+            "rami-levy": "https://www.rami-levy.co.il/",
+            "victory": "https://www.victoryonline.co.il/",
+        }
+    }
 
 
 @app.post("/ai/update-stock", response_model=AIStockUpdateResponse)

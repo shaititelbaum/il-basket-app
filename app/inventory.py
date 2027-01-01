@@ -55,7 +55,7 @@ class FeatureFlagsResponse(BaseModel):
 
 
 def get_feature_flags() -> FeatureFlagsResponse:
-    """Read feature flags from environment variables (disabled by default)."""
+    """Read feature flags from environment variables (all disabled by default)."""
     premium = os.getenv("ENABLE_PREMIUM_FEATURES", "false").lower() == "true"
     return FeatureFlagsResponse(
         premium_enabled=premium,
@@ -63,6 +63,10 @@ def get_feature_flags() -> FeatureFlagsResponse:
             "family_sync": premium and os.getenv("FLAG_FAMILY_SYNC", "true").lower() == "true",
             "unlimited_ai": premium and os.getenv("FLAG_UNLIMITED_AI", "true").lower() == "true",
             "receipt_ocr": premium and os.getenv("FLAG_RECEIPT_OCR", "true").lower() == "true",
+            "auth_sso": os.getenv("FLAG_AUTH_SSO", "false").lower() == "true",
+            "billing": os.getenv("FLAG_BILLING", "false").lower() == "true",
+            "deliveries": os.getenv("FLAG_DELIVERIES", "false").lower() == "true",
+            "sponsors": os.getenv("FLAG_SPONSORS", "false").lower() == "true",
         },
     )
 
