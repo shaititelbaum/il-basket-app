@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>סל קניות חכם | השוואת מחירים</title>
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>🛒 סל קניות חכם</h1>
+    <p class="subtitle">השוואת ברקודים בזמן אמת בסניפי יבנה (שופרסל, רמי לוי, ויקטורי)</p>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>1. הוספת מוצרים לסל</h2>
+      <div class="input-row">
+        <input id="barcode-input" type="text" inputmode="numeric" placeholder="הקלד ברקוד (למשל 11210000094)" />
+        <input id="qty-input" type="number" min="1" max="99" value="1" aria-label="כמות" />
+        <button id="add-btn" type="button">הוסף</button>
+      </div>
+
+      <div class="actions-row">
+        <button id="scan-btn" type="button" class="secondary">📷 סרוק ברקוד במצלמה</button>
+        <label class="file-btn secondary">
+          🧊 צילום מקרר (AI)
+          <input id="fridge-input" type="file" accept="image/*" capture="environment" hidden />
+        </label>
+        <button id="sample-btn" type="button" class="ghost">טען סל לדוגמה</button>
+      </div>
+
+      <div id="scanner-box" class="scanner-box hidden">
+        <video id="scanner-video" playsinline autoplay muted></video>
+        <button id="stop-scan-btn" type="button" class="ghost">סגור מצלמה</button>
+      </div>
+
+      <p id="status-msg" class="status" role="status"></p>
+      <ul id="basket-list" class="basket-list"></ul>
+
+      <button id="compare-btn" type="button" class="primary" disabled>השווה מחירים בסניפים</button>
+    </section>
+
+    <section id="results-section" class="card hidden">
+      <h2>2. תוצאות השוואה</h2>
+      <div id="winner-banner" class="winner hidden"></div>
+      <div id="stores-grid" class="stores-grid"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
